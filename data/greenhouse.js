@@ -90,6 +90,81 @@
     return next;
   }
 
+  /* ---------- Simulácia senzorov ---------- */
+
+  /**
+   * Fyzikálne hranice senzorov (simulácia ich nikdy neprekročí).
+   * Zodpovedajú rozsahu bežného senzora DHT22 / kapacitného senzora pôdy.
+   */
+  const SENSOR_LIMITS = Object.freeze({
+    temperature: Object.freeze({ min: -10, max: 50 }),
+    airHumidity: Object.freeze({ min: 0, max: 100 }),
+    soilMoisture: Object.freeze({ min: 0, max: 100 })
+  });
+
+  /** Vonkajšie podmienky, ku ktorým sa skleník pomaly vracia. */
+  const AMBIENT = Object.freeze({ temperature: 18, airHumidity: 60 });
+
+  /**
+   * Zmeny za jeden krok simulácie (1 krok = 1 sekunda).
+   * Vďaka nim každý ovládací prvok viditeľne ovplyvňuje senzory.
+   */
+  const EFFECTS = Object.freeze({
+    heaterHeat: 0.6,         // °C, ohrev zvyšuje teplotu
+    fanCool: 0.3,            // °C, ventilátor ochladzuje
+    fanDry: 0.8,             // %, ventilátor vysušuje vzduch
+    pumpWater: 1.5,          // %, čerpadlo zavlažuje pôdu
+    pumpEvaporation: 0.3,    // %, mokrá pôda zvlhčuje vzduch
+    soilDrying: 0.12,        // %, pôda postupne vysychá
+    ambientPull: 0.03,       // podiel návratu k vonkajším podmienkam
+    noise: 0.15              // náhodný šum merania
+  });
+
+  /**
+   * Vypočíta ďalší krok simulácie.
+   * @param {object} state  aktuálny stav
+   * @param {function} random  generátor čísel 0–1 (v testoch ho
+   *        nahradíme pevnou hodnotou, aby bol výsledok predvídateľný)
+   * @returns {object} nový stav
+   */
+  function simulateStep(state, random) {
+    const rnd = typeof random === 'function' ? random : Math.random;
+    if (!state.simulation.running) {
+      return cloneState(state);
+    }
+
+    const next = cloneState(state);
+    const s = next.sensors;
+    const a = next.actuators;
+    const noise = () => (rnd() * 2 - 1) * EFFECTS.noise;   // −noise … +noise
+
+    // Teplota: návrat k okoliu + ohrev − ventilátor
+    let temperature = s.temperature + (AMBIENT.temperature - s.temperature) * EFFECTS.ambientPull;
+    if (a.heater) temperature += EFFECTS.heaterHeat;
+    if (a.fan) temperature -= EFFECTS.fanCool;
+    temperature += noise();
+
+    // Vlhkosť vzduchu: návrat k okoliu − ventilátor + odparovanie pri zavlažovaní
+    let airHumidity = s.airHumidity + (AMBIENT.airHumidity - s.airHumidity) * EFFECTS.ambientPull;
+    if (a.fan) airHumidity -= EFFECTS.fanDry;
+    if (a.pump) airHumidity += EFFECTS.pumpEvaporation;
+    airHumidity += noise();
+
+    // Vlhkosť pôdy: vysychá (rýchlejšie v teple), čerpadlo zavlažuje
+    const warmFactor = s.temperature > 25 ? 1.5 : 1;
+    let soilMoisture = s.soilMoisture - EFFECTS.soilDrying * warmFactor;
+    if (a.pump) soilMoisture += EFFECTS.pumpWater;
+    soilMoisture += noise() / 2;
+
+    s.temperature = round(clamp(temperature, SENSOR_LIMITS.temperature.min, SENSOR_LIMITS.temperature.max), 1);
+    s.airHumidity = round(clamp(airHumidity, SENSOR_LIMITS.airHumidity.min, SENSOR_LIMITS.airHumidity.max), 1);
+    s.soilMoisture = round(clamp(soilMoisture, SENSOR_LIMITS.soilMoisture.min, SENSOR_LIMITS.soilMoisture.max), 1);
+    next.simulation.tick += 1;
+
+    // Po zmene teploty automatika rozhodne o ohreve
+    return updateHeater(next);
+  }
+
   /* ---------- Akcie používateľa ---------- */
 
   /** Zapne/vypne čerpadlo. */
@@ -142,6 +217,10 @@
     TARGET_LIMITS,
     HEATER_HYSTERESIS,
     OPTIMAL,
+    SENSOR_LIMITS,
+    AMBIENT,
+    EFFECTS,
+    simulateStep,
     clamp,
     round,
     createInitialState,

@@ -98,6 +98,19 @@
     el.lastUpdate.textContent = new Date().toLocaleTimeString('sk-SK');
   }
 
+  /* ---------- Simulácia ---------- */
+
+  /** Interval simulácie v ms (1 krok = 1 sekunda). */
+  const SIMULATION_INTERVAL_MS = 1000;
+
+  /** Jeden „tik“: logika vypočíta nový stav, DOM sa prekreslí. */
+  function tick() {
+    if (!state.simulation.running) return;
+    state = G.simulateStep(state);
+    render();
+  }
+
   /* ---------- Štart ---------- */
   render();
+  setInterval(tick, SIMULATION_INTERVAL_MS);
 })();
