@@ -1,0 +1,54 @@
+# =========================================================
+# CI – kontrola, testy a build pri každom push a pull requeste.
+# Beží na Ubuntu aj Windows, aby sa overilo, že Makefile je
+# naozaj multiplatformový. Ak ktorýkoľvek krok skončí chybou
+# (nenulový návratový kód), celý beh zlyhá (červený krížik).
+# =========================================================
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    name: Check, test & build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+
+    steps:
+      - name: Checkout repozitára
+        uses: actions/checkout@v4
+
+      - name: Príprava Node.js (LTS)
+        uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+
+      - name: Inštalácia GNU make (iba Windows)
+        if: runner.os == 'Windows'
+        run: choco install make --no-progress -y
+
+      - name: Verzie nástrojov
+        run: |
+          node --version
+          make --version
+
+      - name: make check
+        run: make check
+
+      - name: make test
+        run: make test
+
+      - name: make build
+        run: make build
+
+      - name: Uloženie buildu (dist/)
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: dashboard-dist
+          path: dist/
