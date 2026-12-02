@@ -32,6 +32,8 @@
     fanToggle: $('fan-toggle'),
     targetSlider: $('target-slider'),
     targetInput: $('target-input'),
+    simToggle: $('sim-toggle'),
+    simReset: $('sim-reset'),
 
     pumpStatus: $('pump-status'),
     fanStatus: $('fan-status'),
@@ -93,6 +95,11 @@
     renderPill(el.heaterStatus, actuators.heater, 'ZAP', 'VYP');
     renderPill(el.simStatus, simulation.running, 'BEŽÍ', 'STOJÍ');
 
+    // Tlačidlo a odznak simulácie
+    el.simToggle.textContent = simulation.running ? 'Pozastaviť' : 'Spustiť';
+    el.badge.textContent = simulation.running ? 'Simulácia beží' : 'Pozastavené';
+    el.badge.classList.toggle('badge--paused', !simulation.running);
+
     // JSON a čas aktualizácie
     el.json.textContent = G.toJSON(state);
     el.lastUpdate.textContent = new Date().toLocaleTimeString('sk-SK');
@@ -109,6 +116,43 @@
     state = G.simulateStep(state);
     render();
   }
+
+  /* ---------- Ovládacie prvky ---------- */
+
+  /**
+   * Spoločný postup pre každú akciu používateľa:
+   * logika vráti nový stav → uložíme ho → prekreslíme stránku.
+   */
+  function dispatch(action) {
+    state = action(state);
+    render();
+  }
+
+  el.pumpToggle.addEventListener('change', () => {
+    dispatch((s) => G.setPump(s, el.pumpToggle.checked));
+  });
+
+  el.fanToggle.addEventListener('change', () => {
+    dispatch((s) => G.setFan(s, el.fanToggle.checked));
+  });
+
+  // Posuvník mení cieľovú teplotu priebežne počas ťahania
+  el.targetSlider.addEventListener('input', () => {
+    dispatch((s) => G.setTargetTemperature(s, el.targetSlider.value));
+  });
+
+  // Číselné pole sa potvrdí po opustení poľa alebo klávesom Enter
+  el.targetInput.addEventListener('change', () => {
+    dispatch((s) => G.setTargetTemperature(s, el.targetInput.value));
+  });
+
+  el.simToggle.addEventListener('click', () => {
+    dispatch((s) => G.setSimulationRunning(s, !s.simulation.running));
+  });
+
+  el.simReset.addEventListener('click', () => {
+    dispatch(() => G.updateHeater(G.createInitialState()));
+  });
 
   /* ---------- Štart ---------- */
   render();
