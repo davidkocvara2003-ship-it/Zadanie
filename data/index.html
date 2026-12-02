@@ -3,10 +3,129 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Inteligentný skleník</title>
+  <meta name="description" content="IoT dashboard inteligentného skleníka na ESP8266 (simulácia)">
+  <title>Inteligentný skleník – IoT Dashboard</title>
 </head>
 <body>
-  <h1>Inteligentný skleník</h1>
-  <p>Dashboard sa pripravuje.</p>
+  <!-- ===== Hlavička: názov a stav pripojenia ===== -->
+  <header class="app-header">
+    <div class="app-header__title">
+      <span class="app-header__logo" aria-hidden="true">🌱</span>
+      <div>
+        <h1>Inteligentný skleník</h1>
+        <p class="app-header__subtitle">IoT dashboard · ESP8266 (simulácia)</p>
+      </div>
+    </div>
+    <div class="app-header__status">
+      <span id="connection-badge" class="badge">Simulácia</span>
+      <span class="app-header__updated">Aktualizované: <time id="last-update">–</time></span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- ===== Senzory: aktuálne namerané hodnoty ===== -->
+    <section class="panel panel--sensors" aria-labelledby="sensors-title">
+      <h2 id="sensors-title" class="panel__title">Senzory</h2>
+      <div class="sensor-grid">
+        <article class="card sensor" id="sensor-temperature">
+          <h3 class="sensor__name">Teplota</h3>
+          <p class="sensor__value" aria-live="polite"><span id="temperature-value">–</span> <span class="sensor__unit">°C</span></p>
+          <div class="meter" aria-hidden="true"><div class="meter__fill" id="temperature-meter"></div></div>
+          <p class="sensor__hint" id="temperature-hint">Cieľ: – °C</p>
+        </article>
+
+        <article class="card sensor" id="sensor-air-humidity">
+          <h3 class="sensor__name">Vlhkosť vzduchu</h3>
+          <p class="sensor__value" aria-live="polite"><span id="air-humidity-value">–</span> <span class="sensor__unit">%</span></p>
+          <div class="meter" aria-hidden="true"><div class="meter__fill" id="air-humidity-meter"></div></div>
+          <p class="sensor__hint" id="air-humidity-hint">Optimum: 50–80 %</p>
+        </article>
+
+        <article class="card sensor" id="sensor-soil-moisture">
+          <h3 class="sensor__name">Vlhkosť pôdy</h3>
+          <p class="sensor__value" aria-live="polite"><span id="soil-moisture-value">–</span> <span class="sensor__unit">%</span></p>
+          <div class="meter" aria-hidden="true"><div class="meter__fill" id="soil-moisture-meter"></div></div>
+          <p class="sensor__hint" id="soil-moisture-hint">Optimum: 40–70 %</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- ===== Ovládanie: čerpadlo, ventilátor, cieľová teplota ===== -->
+    <section class="panel panel--controls" aria-labelledby="controls-title">
+      <h2 id="controls-title" class="panel__title">Ovládanie</h2>
+
+      <div class="card control">
+        <div class="control__text">
+          <h3 class="control__name">Čerpadlo</h3>
+          <p class="control__desc">Zavlažovanie zvyšuje vlhkosť pôdy.</p>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="pump-toggle" role="switch">
+          <span class="switch__slider" aria-hidden="true"></span>
+          <span class="visually-hidden">Zapnúť čerpadlo</span>
+        </label>
+      </div>
+
+      <div class="card control">
+        <div class="control__text">
+          <h3 class="control__name">Ventilátor</h3>
+          <p class="control__desc">Vetranie znižuje teplotu a vlhkosť vzduchu.</p>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="fan-toggle" role="switch">
+          <span class="switch__slider" aria-hidden="true"></span>
+          <span class="visually-hidden">Zapnúť ventilátor</span>
+        </label>
+      </div>
+
+      <div class="card control control--target">
+        <div class="control__text">
+          <h3 class="control__name"><label for="target-slider">Cieľová teplota</label></h3>
+          <p class="control__desc">Povolený rozsah 15–35 °C. Ohrev sa zapína automaticky.</p>
+        </div>
+        <div class="target">
+          <input type="range" id="target-slider" min="15" max="35" step="0.5" value="24">
+          <div class="target__input">
+            <label for="target-input" class="visually-hidden">Cieľová teplota v °C</label>
+            <input type="number" id="target-input" min="15" max="35" step="0.5" value="24" inputmode="decimal">
+            <span>°C</span>
+          </div>
+        </div>
+        <p class="form-error" id="target-error" role="alert" hidden></p>
+      </div>
+
+      <div class="card control">
+        <div class="control__text">
+          <h3 class="control__name">Simulácia</h3>
+          <p class="control__desc">Senzory sa automaticky menia každú sekundu.</p>
+        </div>
+        <div class="button-row">
+          <button type="button" class="btn" id="sim-toggle">Pozastaviť</button>
+          <button type="button" class="btn btn--ghost" id="sim-reset">Reset</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== Stav zariadení ===== -->
+    <section class="panel panel--devices" aria-labelledby="devices-title">
+      <h2 id="devices-title" class="panel__title">Stav zariadení</h2>
+      <ul class="device-list">
+        <li class="device"><span>Čerpadlo</span> <span class="pill" id="pump-status">–</span></li>
+        <li class="device"><span>Ventilátor</span> <span class="pill" id="fan-status">–</span></li>
+        <li class="device"><span>Ohrev</span> <span class="pill" id="heater-status">–</span></li>
+        <li class="device"><span>Simulácia</span> <span class="pill" id="sim-status">–</span></li>
+      </ul>
+    </section>
+
+    <!-- ===== Stav zariadenia v JSON (rovnaký formát ako bude posielať ESP8266) ===== -->
+    <section class="panel panel--json" aria-labelledby="json-title">
+      <h2 id="json-title" class="panel__title">Stav v JSON</h2>
+      <pre class="json" id="state-json">{}</pre>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <p>Školské zadanie IoT Web Dashboard · Dávid Kočvara</p>
+  </footer>
 </body>
 </html>
