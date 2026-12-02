@@ -32,6 +32,7 @@
     fanToggle: $('fan-toggle'),
     targetSlider: $('target-slider'),
     targetInput: $('target-input'),
+    targetError: $('target-error'),
     simToggle: $('sim-toggle'),
     simReset: $('sim-reset'),
 
@@ -122,9 +123,15 @@
   /**
    * Spoločný postup pre každú akciu používateľa:
    * logika vráti nový stav → uložíme ho → prekreslíme stránku.
+   * Ak logika odmietne neplatný vstup (vyhodí chybu), stav ostane
+   * nezmenený a stránka sa vráti do posledného platného stavu.
    */
   function dispatch(action) {
-    state = action(state);
+    try {
+      state = action(state);
+    } catch (error) {
+      console.warn('Neplatný vstup odmietnutý:', error.message);
+    }
     render();
   }
 
@@ -138,12 +145,39 @@
 
   // Posuvník mení cieľovú teplotu priebežne počas ťahania
   el.targetSlider.addEventListener('input', () => {
+    showTargetError('');
     dispatch((s) => G.setTargetTemperature(s, el.targetSlider.value));
   });
 
-  // Číselné pole sa potvrdí po opustení poľa alebo klávesom Enter
+  /** Zobrazí alebo skryje chybovú hlášku pri cieľovej teplote. */
+  function showTargetError(message) {
+    el.targetError.textContent = message || '';
+    el.targetError.hidden = !message;
+    el.targetInput.setAttribute('aria-invalid', message ? 'true' : 'false');
+  }
+
+  // Počas písania iba upozorníme na chybu, hodnotu ešte nemeníme
+  el.targetInput.addEventListener('input', () => {
+    const result = G.validateTargetTemperature(el.targetInput.value);
+    showTargetError(result.valid ? '' : result.error);
+  });
+
+  // Po opustení poľa alebo Enteri: platnú hodnotu použijeme,
+  // neplatnú odmietneme a vrátime pôvodnú hodnotu
   el.targetInput.addEventListener('change', () => {
-    dispatch((s) => G.setTargetTemperature(s, el.targetInput.value));
+    const result = G.validateTargetTemperature(el.targetInput.value);
+    if (result.valid) {
+      showTargetError('');
+      dispatch((s) => G.setTargetTemperature(s, result.value));
+    } else {
+      const current = state.settings.targetTemperature;
+      showTargetError(result.error + ' Ponechaná pôvodná hodnota ' + current + ' °C.');
+      el.targetInput.value = current;
+    }
+  });
+
+  el.targetInput.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') el.targetInput.blur();   // blur vyvolá 'change'
   });
 
   el.simToggle.addEventListener('click', () => {

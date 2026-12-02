@@ -165,10 +165,56 @@
     return updateHeater(next);
   }
 
+  /* ---------- Kontrola vstupov ---------- */
+
+  /**
+   * Overí a normalizuje cieľovú teplotu zadanú používateľom.
+   * Prijme číslo alebo text (aj s desatinnou čiarkou, napr. "22,5").
+   * Hodnotu zaokrúhli na krok posuvníka (0,5 °C).
+   * @returns {{valid: true, value: number} | {valid: false, error: string}}
+   */
+  function validateTargetTemperature(input) {
+    const { min, max, step } = TARGET_LIMITS;
+    let number;
+
+    if (typeof input === 'number') {
+      number = input;
+    } else if (typeof input === 'string') {
+      const text = input.trim().replace(',', '.');
+      if (text === '') {
+        return { valid: false, error: 'Zadajte cieľovú teplotu.' };
+      }
+      // Povolené je iba celé alebo desatinné číslo (žiadne "24abc", "1e3", "0x10")
+      if (!/^[+-]?\d+(\.\d+)?$/.test(text)) {
+        return { valid: false, error: 'Cieľová teplota musí byť číslo.' };
+      }
+      number = Number(text);
+    } else {
+      return { valid: false, error: 'Cieľová teplota musí byť číslo.' };
+    }
+
+    if (!Number.isFinite(number)) {
+      return { valid: false, error: 'Cieľová teplota musí byť konečné číslo.' };
+    }
+    if (number < min || number > max) {
+      return { valid: false, error: `Cieľová teplota musí byť v rozsahu ${min}–${max} °C.` };
+    }
+    return { valid: true, value: Math.round(number / step) * step };
+  }
+
+  /** Overí, že prepínač dostal skutočnú hodnotu true/false. */
+  function assertBoolean(value, name) {
+    if (typeof value !== 'boolean') {
+      throw new TypeError(`${name}: očakávaná hodnota true/false, prišlo ${JSON.stringify(value)}.`);
+    }
+  }
+
   /* ---------- Akcie používateľa ---------- */
+  /* Pri neplatnom vstupe vyhodia chybu a stav sa nezmení. */
 
   /** Zapne/vypne čerpadlo. */
   function setPump(state, on) {
+    assertBoolean(on, 'Čerpadlo');
     const next = cloneState(state);
     next.actuators.pump = on;
     return next;
@@ -176,20 +222,26 @@
 
   /** Zapne/vypne ventilátor. */
   function setFan(state, on) {
+    assertBoolean(on, 'Ventilátor');
     const next = cloneState(state);
     next.actuators.fan = on;
     return next;
   }
 
-  /** Nastaví cieľovú teplotu. */
+  /** Nastaví cieľovú teplotu (po kontrole rozsahu). */
   function setTargetTemperature(state, value) {
+    const result = validateTargetTemperature(value);
+    if (!result.valid) {
+      throw new RangeError(result.error);
+    }
     const next = cloneState(state);
-    next.settings.targetTemperature = Number(value);
+    next.settings.targetTemperature = result.value;
     return updateHeater(next);
   }
 
   /** Spustí/pozastaví simuláciu. */
   function setSimulationRunning(state, running) {
+    assertBoolean(running, 'Simulácia');
     const next = cloneState(state);
     next.simulation.running = running;
     return next;
@@ -221,6 +273,7 @@
     AMBIENT,
     EFFECTS,
     simulateStep,
+    validateTargetTemperature,
     clamp,
     round,
     createInitialState,
