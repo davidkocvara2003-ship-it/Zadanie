@@ -1,0 +1,505 @@
+/* =========================================================
+   Inteligentné akvárium – štýly dashboardu
+   Bez externých knižníc a fontov (beží aj offline z ESP8266).
+   ========================================================= */
+
+/* ---------- 1. Premenné (farby, rozmery) ---------- */
+:root {
+  --color-bg: #eaf3f7;
+  --color-surface: #ffffff;
+  --color-surface-alt: #eef5f8;
+  --color-text: #152a35;
+  --color-muted: #566d7a;
+  --color-border: #d1e1e9;
+
+  --color-primary: #1b7fa6;
+  --color-primary-dark: #145f80;
+  --color-accent: #e8913a;   /* teplota / ohrev */
+  --color-info: #2a9d8f;     /* kyslík */
+  --color-danger: #c8423a;
+  --color-ok-bg: #dcf0f7;
+  --color-off-bg: #eceff1;
+  --color-warn-bg: #fbecd9;
+
+  --radius: 14px;
+  --radius-sm: 8px;
+  --shadow: 0 2px 10px rgba(21, 42, 53, 0.08);
+  --gap: 1rem;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, Consolas, "Courier New", monospace;
+}
+
+/* Tmavý režim podľa nastavenia systému */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #0f1a20;
+    --color-surface: #17252d;
+    --color-surface-alt: #1f2f38;
+    --color-text: #e2eef3;
+    --color-muted: #9ab2bf;
+    --color-border: #2b3e48;
+    --color-primary: #3fa9d1;
+    --color-primary-dark: #2a8ab0;
+    --color-ok-bg: #1a3644;
+    --color-off-bg: #263239;
+    --color-warn-bg: #3d2f1c;
+    --shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+  }
+}
+
+/* ---------- 2. Základ ---------- */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font);
+  line-height: 1.5;
+  color: var(--color-text);
+  background: var(--color-bg);
+}
+
+h1, h2, h3, p {
+  margin: 0;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---------- 3. Hlavička a päta ---------- */
+.app-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap);
+  padding: 1.25rem clamp(1rem, 4vw, 2.5rem);
+  background: linear-gradient(135deg, var(--color-primary-dark), var(--color-primary));
+  color: #fff;
+}
+
+.app-header__title {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.app-header__logo {
+  font-size: 2.25rem;
+}
+
+.app-header h1 {
+  font-size: clamp(1.3rem, 3vw, 1.75rem);
+}
+
+.app-header__subtitle {
+  opacity: 0.85;
+  font-size: 0.9rem;
+}
+
+.app-header__status {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.25rem;
+  font-size: 0.85rem;
+}
+
+.badge {
+  padding: 0.2rem 0.75rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  font-weight: 600;
+}
+
+.badge--paused {
+  background: rgba(0, 0, 0, 0.25);
+}
+
+.app-footer {
+  padding: 1.5rem;
+  text-align: center;
+  color: var(--color-muted);
+  font-size: 0.85rem;
+}
+
+/* ---------- 4. Rozloženie (mobile-first) ---------- */
+.layout {
+  display: grid;
+  gap: var(--gap);
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: var(--gap) clamp(0.75rem, 3vw, 2rem);
+  grid-template-columns: 1fr;
+  grid-template-areas:
+    "sensors"
+    "controls"
+    "devices"
+    "json";
+}
+
+.panel--sensors  { grid-area: sensors; }
+.panel--controls { grid-area: controls; }
+.panel--devices  { grid-area: devices; }
+.panel--json     { grid-area: json; }
+
+/* Tablet a desktop: ovládanie vľavo, stav + JSON vpravo */
+@media (min-width: 768px) {
+  .layout {
+    grid-template-columns: 3fr 2fr;
+    grid-template-areas:
+      "sensors  sensors"
+      "controls devices"
+      "controls json";
+    /* posledný riadok preberá zvyšnú výšku, aby JSON nebol odsunutý nadol */
+    grid-template-rows: auto auto 1fr;
+    align-items: start;
+  }
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.panel__title {
+  font-size: 1.05rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-muted);
+}
+
+.card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 1rem 1.25rem;
+}
+
+/* ---------- 5. Senzory ---------- */
+.sensor-grid {
+  display: grid;
+  gap: var(--gap);
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+}
+
+.sensor {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  border-top: 4px solid var(--sensor-color, var(--color-primary));
+}
+
+#sensor-temperature { --sensor-color: var(--color-accent); }
+#sensor-ph          { --sensor-color: #8a6fd1; }
+#sensor-oxygen      { --sensor-color: var(--color-info); }
+#sensor-water-level { --sensor-color: var(--color-primary); }
+
+.sensor__name {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+.sensor__value {
+  font-size: 2.4rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.sensor__unit {
+  font-size: 1.1rem;
+  font-weight: 500;
+  color: var(--color-muted);
+}
+
+.sensor__hint {
+  font-size: 0.85rem;
+  color: var(--color-muted);
+}
+
+/* Upozornenie, keď je hodnota mimo optima */
+.sensor--warning .sensor__hint {
+  color: var(--color-danger);
+  font-weight: 600;
+}
+
+.meter {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--color-surface-alt);
+  overflow: hidden;
+}
+
+.meter__fill {
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: var(--sensor-color, var(--color-primary));
+  transition: width 0.6s ease;
+}
+
+/* ---------- 6. Ovládacie prvky ---------- */
+.control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+}
+
+.control__text {
+  flex: 1 1 200px;
+}
+
+.control__name {
+  font-size: 1.05rem;
+}
+
+.control__desc {
+  font-size: 0.85rem;
+  color: var(--color-muted);
+}
+
+/* Prepínač (checkbox upravený na „switch“) */
+.switch {
+  position: relative;
+  display: inline-block;
+  width: 56px;
+  height: 30px;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.switch input {
+  position: absolute;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+
+.switch__slider {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: var(--color-border);
+  transition: background 0.2s;
+  pointer-events: none;
+}
+
+.switch__slider::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  transition: transform 0.2s;
+}
+
+.switch input:checked + .switch__slider {
+  background: var(--color-primary);
+}
+
+.switch input:checked + .switch__slider::before {
+  transform: translateX(26px);
+}
+
+.switch input:focus-visible + .switch__slider {
+  outline: 3px solid var(--color-info);
+  outline-offset: 2px;
+}
+
+/* Cieľová teplota: posuvník + číselné pole */
+.control--target .target {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex: 1 1 100%;
+}
+
+.target input[type="range"] {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--color-accent);
+  height: 28px;
+  cursor: pointer;
+}
+
+.target__input {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-weight: 600;
+}
+
+.target__input input {
+  width: 5.5rem;
+  padding: 0.4rem 0.5rem;
+  font: inherit;
+  color: var(--color-text);
+  background: var(--color-surface-alt);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.target__input input:focus {
+  outline: none;
+  border-color: var(--color-primary);
+}
+
+.target__input input[aria-invalid="true"] {
+  border-color: var(--color-danger);
+}
+
+.form-error {
+  flex: 1 1 100%;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-warn-bg);
+  color: var(--color-danger);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+/* Tlačidlá */
+.button-row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.btn {
+  padding: 0.5rem 1rem;
+  font: inherit;
+  font-weight: 600;
+  color: #fff;
+  background: var(--color-primary);
+  border: 2px solid var(--color-primary);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.btn:hover {
+  background: var(--color-primary-dark);
+}
+
+.btn:focus-visible {
+  outline: 3px solid var(--color-info);
+  outline-offset: 2px;
+}
+
+.btn--ghost {
+  color: var(--color-primary);
+  background: transparent;
+}
+
+.btn--ghost:hover {
+  color: #fff;
+}
+
+/* ---------- 7. Stav zariadení ---------- */
+.device-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.device {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.75rem 1.25rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+}
+
+.device:first-child {
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+
+.device:last-child {
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+
+.device + .device {
+  border-top: none;
+}
+
+.pill {
+  min-width: 4.5rem;
+  padding: 0.15rem 0.75rem;
+  border-radius: 999px;
+  text-align: center;
+  font-size: 0.85rem;
+  font-weight: 700;
+  background: var(--color-off-bg);
+  color: var(--color-muted);
+}
+
+.pill--on {
+  background: var(--color-ok-bg);
+  color: var(--color-primary);
+}
+
+/* ---------- 8. JSON ---------- */
+.json {
+  margin: 0;
+  padding: 1rem 1.25rem;
+  max-height: 22rem;
+  overflow: auto;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  color: #d4eef7;
+  background: #10212a;
+  border-radius: var(--radius);
+}
+
+/* ---------- 9. Malé displeje ---------- */
+@media (max-width: 480px) {
+  .app-header__status {
+    align-items: flex-start;
+  }
+
+  .sensor__value {
+    font-size: 2rem;
+  }
+
+  .control--target .target {
+    flex-wrap: wrap;
+  }
+
+  .target input[type="range"] {
+    flex: 1 1 100%;
+  }
+}
+
+/* Používateľ nechce animácie */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
+
+/* Poznámka „(automatika)“ v zozname zariadení */
+.device small {
+  color: var(--color-muted);
+  font-size: 0.8rem;
+}

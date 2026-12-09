@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="IoT dashboard inteligentného akvária na ESP8266 (simulácia)">
+  <title>Inteligentné akvárium – IoT Dashboard</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- ===== Hlavička: názov a stav pripojenia ===== -->
+  <header class="app-header">
+    <div class="app-header__title">
+      <span class="app-header__logo" aria-hidden="true">🐠</span>
+      <div>
+        <h1>Inteligentné akvárium</h1>
+        <p class="app-header__subtitle">IoT dashboard · ESP8266 (simulácia)</p>
+      </div>
+    </div>
+    <div class="app-header__status">
+      <span id="connection-badge" class="badge">Simulácia</span>
+      <span class="app-header__updated">Aktualizované: <time id="last-update">–</time></span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- ===== Senzory: aktuálne namerané hodnoty ===== -->
+    <section class="panel panel--sensors" aria-labelledby="sensors-title">
+      <h2 id="sensors-title" class="panel__title">Senzory</h2>
+      <div class="sensor-grid">
+        <article class="card sensor" id="sensor-temperature">
+          <h3 class="sensor__name">Teplota vody</h3>
+          <p class="sensor__value" aria-live="polite"><span id="temperature-value">–</span> <span class="sensor__unit">°C</span></p>
+          <div class="meter" aria-hidden="true"><div class="meter__fill" id="temperature-meter"></div></div>
+          <p class="sensor__hint" id="temperature-hint">Cieľ: – °C</p>
+        </article>
+
+        <article class="card sensor" id="sensor-ph">
+          <h3 class="sensor__name">pH vody</h3>
+          <p class="sensor__value" aria-live="polite"><span id="ph-value">–</span> <span class="sensor__unit">pH</span></p>
+          <div class="meter" aria-hidden="true"><div class="meter__fill" id="ph-meter"></div></div>
+          <p class="sensor__hint" id="ph-hint">Optimum: 6,5–7,5</p>
+        </article>
+
+        <article class="card sensor" id="sensor-oxygen">
+          <h3 class="sensor__name">Rozpustený kyslík</h3>
+          <p class="sensor__value" aria-live="polite"><span id="oxygen-value">–</span> <span class="sensor__unit">mg/l</span></p>
+          <div class="meter" aria-hidden="true"><div class="meter__fill" id="oxygen-meter"></div></div>
+          <p class="sensor__hint" id="oxygen-hint">Optimum: 6–9 mg/l</p>
+        </article>
+
+        <article class="card sensor" id="sensor-water-level">
+          <h3 class="sensor__name">Hladina vody</h3>
+          <p class="sensor__value" aria-live="polite"><span id="water-level-value">–</span> <span class="sensor__unit">%</span></p>
+          <div class="meter" aria-hidden="true"><div class="meter__fill" id="water-level-meter"></div></div>
+          <p class="sensor__hint" id="water-level-hint">Optimum: 85–100 %</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- ===== Ovládanie: vzduchovanie, svetlo, cieľová teplota, kŕmenie ===== -->
+    <section class="panel panel--controls" aria-labelledby="controls-title">
+      <h2 id="controls-title" class="panel__title">Ovládanie</h2>
+
+      <div class="card control">
+        <div class="control__text">
+          <h3 class="control__name">Vzduchovanie</h3>
+          <p class="control__desc">Pridáva kyslík a vytesňuje CO₂ (pH stúpa).</p>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="aerator-toggle" role="switch">
+          <span class="switch__slider" aria-hidden="true"></span>
+          <span class="visually-hidden">Zapnúť vzduchovanie</span>
+        </label>
+      </div>
+
+      <div class="card control">
+        <div class="control__text">
+          <h3 class="control__name">Osvetlenie</h3>
+          <p class="control__desc">Rastliny pri svetle tvoria kyslík; lampa mierne zohrieva vodu.</p>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="light-toggle" role="switch">
+          <span class="switch__slider" aria-hidden="true"></span>
+          <span class="visually-hidden">Zapnúť osvetlenie</span>
+        </label>
+      </div>
+
+      <div class="card control control--target">
+        <div class="control__text">
+          <h3 class="control__name"><label for="target-slider">Cieľová teplota vody</label></h3>
+          <p class="control__desc">Povolený rozsah 20–30 °C. Ohrievač sa zapína automaticky.</p>
+        </div>
+        <div class="target">
+          <input type="range" id="target-slider" min="20" max="30" step="0.5" value="25">
+          <div class="target__input">
+            <label for="target-input" class="visually-hidden">Cieľová teplota vody v °C</label>
+            <!-- type="text": vlastná kontrola vstupu v JS (aj desatinná čiarka) -->
+            <input type="text" id="target-input" value="25" inputmode="decimal" autocomplete="off" aria-describedby="target-error">
+            <span>°C</span>
+          </div>
+        </div>
+        <p class="form-error" id="target-error" role="alert" hidden></p>
+      </div>
+
+      <div class="card control">
+        <div class="control__text">
+          <h3 class="control__name">Kŕmenie</h3>
+          <p class="control__desc">Počet kŕmení: <strong id="feed-count">0</strong>. Rozklad krmiva zníži kyslík a pH.</p>
+        </div>
+        <button type="button" class="btn" id="feed-button">Nakŕmiť ryby</button>
+      </div>
+
+      <div class="card control">
+        <div class="control__text">
+          <h3 class="control__name">Simulácia</h3>
+          <p class="control__desc">Senzory sa automaticky menia každú sekundu.</p>
+        </div>
+        <div class="button-row">
+          <button type="button" class="btn" id="sim-toggle">Pozastaviť</button>
+          <button type="button" class="btn btn--ghost" id="sim-reset">Reset</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== Stav zariadení ===== -->
+    <section class="panel panel--devices" aria-labelledby="devices-title">
+      <h2 id="devices-title" class="panel__title">Stav zariadení</h2>
+      <ul class="device-list">
+        <li class="device"><span>Vzduchovanie</span> <span class="pill" id="aerator-status">–</span></li>
+        <li class="device"><span>Osvetlenie</span> <span class="pill" id="light-status">–</span></li>
+        <li class="device"><span>Ohrievač <small>(automatika)</small></span> <span class="pill" id="heater-status">–</span></li>
+        <li class="device"><span>Dopĺňanie vody <small>(automatika)</small></span> <span class="pill" id="refill-status">–</span></li>
+        <li class="device"><span>Simulácia</span> <span class="pill" id="sim-status">–</span></li>
+      </ul>
+    </section>
+
+    <!-- ===== Stav zariadenia v JSON (rovnaký formát ako bude posielať ESP8266) ===== -->
+    <section class="panel panel--json" aria-labelledby="json-title">
+      <h2 id="json-title" class="panel__title">Stav v JSON</h2>
+      <pre class="json" id="state-json">{}</pre>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <p>Školské zadanie IoT Web Dashboard · Inteligentné akvárium</p>
+  </footer>
+
+  <!-- Najprv logika (bez DOM), potom prepojenie so stránkou -->
+  <script src="aquarium.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
