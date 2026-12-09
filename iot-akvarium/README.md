@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/damosssa6/Iot_akvarium/actions/workflows/ci.yml/badge.svg)](https://github.com/damosssa6/Iot_akvarium/actions/workflows/ci.yml)
 
-**Autor:** _(doplň meno)_
+**Autor:** Damián Zacharský
 **Typ:** školské zadanie *IoT Web Dashboard*
 
 ## Téma a účel
